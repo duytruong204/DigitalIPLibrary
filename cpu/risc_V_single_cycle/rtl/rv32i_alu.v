@@ -1,10 +1,10 @@
 // RV32I ALU. Combinational.
 // alu_op_i = {alternate bit, funct3}; 4'b1111 = LUI (pass b_i)
 module rv32i_alu (
-    input  wire [31:0] a_i,
-    input  wire [31:0] b_i,
-    input  wire [3:0]  alu_op_i,
-    output wire [31:0] alu_out_o
+    input  wire [31:0] a_i,         // First operand
+    input  wire [31:0] b_i,         // Second operand
+    input  wire [3:0]  alu_op_i,    // ALU operation code: ADD: 0000, SUB: 1000, SLL: 0001, SLT: 0010, SLTU: 0011, XOR: 0100, SRL: 0101, SRA: 1101, OR: 0110, AND: 0111, LUI: 1111
+    output wire [31:0] alu_out_o    // ALU result
 );
 
     wire alt = alu_op_i[3];

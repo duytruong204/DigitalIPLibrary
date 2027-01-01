@@ -1,5 +1,5 @@
 // 32 x 32-bit register file: 2 async read ports, 1 sync write port
-// x0 always reads as 0, asyn active low reset
+// x0 always reads as 0, async active-low reset
 
 module rv32i_regfile (
     input wire          clk_i,      // Clock input
@@ -10,7 +10,7 @@ module rv32i_regfile (
     input wire  [4:0]   rs2_addr_i, // Read address input 2
     input wire  [31:0]  rd_data_i,  // Write data input
     output wire [31:0]  rs1_data_o, // Read data output 1
-    output wire [31:0]  rs2_data_o  //
+    output wire [31:0]  rs2_data_o  // Read data output 2
 );
 
     // Only x1..x31 need storage, x0 is always 0
@@ -19,12 +19,11 @@ module rv32i_regfile (
     integer i;
 
     always @(posedge clk_i or negedge rst_n_i) begin
-	    i = 0;
         if (!rst_n_i) begin
             for (i = 1; i < 32; i = i + 1) begin
                 registers[i] <= 32'b0;
             end
-        end else if (we_i && (|rd_addr_i)) begin // Ignore wire to x0
+        end else if (we_i && (|rd_addr_i)) begin // Ignore writes to x0
             registers[rd_addr_i] <= rd_data_i;
         end
     end

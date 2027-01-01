@@ -1,28 +1,30 @@
-module rv32i_pc_reg (
-    input wire          clk_i,      // Clock input
-    input wire          rst_n_i,    // Active low reset input
-    input wire          pc_en_i,    // PC enable input
-    input wire  [31:0]  pc_next_i,  // Next PC value input
-    output reg  [31:0]  pc_d_o,     // Next PC before register update
-    output reg  [31:0]  pc_o        // Current PC value output
+// RV32I program counter. Synchronous, active-low reset.
+// pc_o   : 32 D flip-flops with synchronous reset (priority) and clock enable.
+// pc_d_o : combinational copy of the flop's next value, for the instruction
+//          BRAM address, so the instruction arrives together with its PC.
+module rv32i_pc_reg #(
+    parameter [31:0] RESET_PC = 32'h0000_0000
+) (
+    input  wire        clk_i,      // Clock
+    input  wire        rst_n_i,    // Active-low, synchronous reset; priority over pc_en_i
+    input  wire        pc_en_i,    // 1 = load pc_next_i, 0 = hold
+    input  wire [31:0] pc_next_i,  // Next PC
+    output wire [31:0] pc_d_o,     // Value pc_o loads at the next rising edge
+    output reg  [31:0] pc_o        // Current PC
 );
 
-    always @(posedge clk_i or negedge rst_n_i) begin
-        if (!rst_n_i) begin
-            pc_o   <= 32'b0;
-        end else if (pc_en_i) begin
-            pc_o   <= pc_next_i;
-        end
+    // ---------------- PC flip-flops ----------------
+    // Standard sync-reset + clock-enable template: maps to FF SR and CE pins
+    always @(posedge clk_i) begin
+        if (!rst_n_i)
+            pc_o <= RESET_PC;
+        else if (pc_en_i)
+            pc_o <= pc_next_i;
     end
 
-    always @(*) begin
-        if (!rst_n_i) begin // Reset PC to 0 on reset
-            pc_d_o = 32'b0;
-        end else if (pc_en_i) begin // Update PC with next value if enabled
-            pc_d_o = pc_next_i;
-        end else begin
-            pc_d_o = pc_o; // Hold current PC value if not enabled
-        end
-    end
+    // ---------------- Next value (combinational) ----------------
+    // Same priority as the always block above: reset, enable, hold
+    assign pc_d_o = !rst_n_i ? RESET_PC  :
+                    pc_en_i  ? pc_next_i : pc_o;
 
 endmodule
