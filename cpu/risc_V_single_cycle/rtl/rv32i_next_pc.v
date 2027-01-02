@@ -1,10 +1,11 @@
 // RV32I next-PC logic. Combinational.
-// Priority: trap vector > jump / taken branch target > PC + 4.
+// Priority: trap vector > MRET / jump / taken branch target > PC + 4.
 module rv32i_next_pc (
     input  wire [31:0] pc_i,                 // Current PC
     input  wire [31:0] alu_result_i,         // Branch or jump target; bit 0 is cleared here
-    input  wire [1:0]  pc_kind_i,            // 00 sequential, 01 branch, 10 jump
+    input  wire [1:0]  pc_kind_i,            // 00 sequential, 01 branch, 10 jump, 11 MRET
     input  wire        branch_taken_i,       // 1 = branch condition is true
+    input  wire [31:0] mepc_i,               // Return address for MRET
     input  wire        trap_take_i,          // 1 = select trap_vector_i
     input  wire [31:0] trap_vector_i,        // Trap handler address
     output wire [31:0] pc_plus4_o,           // PC + 4, link value for JAL/JALR
@@ -26,13 +27,14 @@ module rv32i_next_pc (
     wire [31:0] jump_target = {alu_result_i[31:1], 1'b0};
     wire        is_branch   = ~pc_kind_i[1] &  pc_kind_i[0];
     wire        is_jump     =  pc_kind_i[1] & ~pc_kind_i[0];
+    wire        is_mret     =  pc_kind_i[1] &  pc_kind_i[0];
     wire        tgt_sel     = is_jump | (is_branch & branch_taken_i);
     wire [31:0] target;
 
-    // mux PC: 0 = pc_plus4, 1 = jump_target
-    cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_pc (
-        .data_i ({jump_target, pc_plus4_o}),
-        .sel_i  (tgt_sel),
+    // mux PC: 0 = pc_plus4, 1 = jump_target, 2 = mepc_i, 3 = never selected
+    cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(2), .N_INPUTS(4)) u_mux_pc (
+        .data_i ({32'b0, mepc_i, jump_target, pc_plus4_o}),
+        .sel_i  ({is_mret, tgt_sel}),
         .data_o (target)
     );
 

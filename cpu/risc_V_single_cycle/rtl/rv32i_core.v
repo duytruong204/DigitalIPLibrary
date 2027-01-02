@@ -3,11 +3,11 @@
 //   - Instruction BRAM is external, clocked on clk_i, addressed by pc_d
 //     (the value the PC is about to load), so instr arrives with its pc.
 //   - Data BRAM is external, clocked on ~clk_i (reads/writes mid-cycle).
-//   - State lives only in the PC and the register file.
-// Tie trap_take_i and trap_vector_i to 0 without a trap handler: ECALL,
-// EBREAK and faults then hold the PC on the trapping instruction.
+//   - State lives only in the PC, the register file and the trap unit (CSRs).
+// ECALL, EBREAK and faults jump to the handler at mtvec. MRET returns to mepc.
 module rv32i_core #(
-    parameter RESET_PC = 32'h0000_0000
+    parameter RESET_PC    = 32'h0000_0000,
+    parameter TRAP_VECTOR = 32'h0000_0080    // Reset value of mtvec
 ) (
     input  wire        clk_i,
     input  wire        rst_n_i,         // Active-low, synchronous reset
@@ -24,12 +24,13 @@ module rv32i_core #(
     input  wire [31:0] dmem_rdata_i,
     input  wire        dmem_fault_i,    // Tie to 0 with BRAM
 
-    // ---------------- Trap handler ----------------
-    output wire        trap_req_o,
-    output wire [31:0] trap_cause_o,
-    output wire [31:0] trap_pc_o,
-    input  wire        trap_take_i,
-    input  wire [31:0] trap_vector_i
+    // ---------------- Trap status ----------------
+    output wire        trap_req_o,      // 1 = the current instruction traps
+    output wire [31:0] trap_cause_o,    // Its cause number
+    output wire [31:0] trap_pc_o,       // Its address
+    output wire        trapped_o,       // 1 after the first trap, until reset
+    output wire [31:0] mepc_o,          // CSR mepc
+    output wire [31:0] mcause_o         // CSR mcause
 );
 
     // ---------------- Wires ----------------
@@ -50,6 +51,9 @@ module rv32i_core #(
     wire [1:0]  pc_kind;
     wire [1:0]  sysop;
     wire        illegal;
+    wire [1:0]  csr_op;
+    wire        csr_imm;
+    wire        mret;
 
     wire [31:0] rs1, rs2, imm;
     wire [31:0] alu_a, alu_b, alu_result;
@@ -63,6 +67,10 @@ module rv32i_core #(
 
     wire        rf_we;
     wire [31:0] wb_data;
+
+    wire        trap_take;
+    wire [31:0] trap_vector;
+    wire [31:0] csr_rdata;
 
     // ---------------- Fetch ----------------
     rv32i_pc_reg #(.RESET_PC(RESET_PC)) u_pc_reg (
@@ -94,6 +102,9 @@ module rv32i_core #(
         .fence_pred_o  (),              // FENCE is a no-op: memory system is in order
         .fence_succ_o  (),
         .sysop_o       (sysop),
+        .csr_op_o      (csr_op),
+        .csr_imm_o     (csr_imm),
+        .mret_o        (mret),
         .illegal_o     (illegal)
     );
 
@@ -162,9 +173,9 @@ module rv32i_core #(
     );
 
     // ---------------- Writeback ----------------
-    // 0 = ALU, 1 = load data, 2 = PC + 4, 3 = unused (0)
+    // 0 = ALU, 1 = load data, 2 = PC + 4, 3 = CSR (old value)
     cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(2), .N_INPUTS(4)) u_mux_wb (
-        .data_i ({32'b0, pc_plus4, load_data, alu_result}),
+        .data_i ({csr_rdata, pc_plus4, load_data, alu_result}),
         .sel_i  (result_sel),
         .data_o (wb_data)
     );
@@ -175,8 +186,9 @@ module rv32i_core #(
         .alu_result_i        (alu_result),
         .pc_kind_i           (pc_kind),
         .branch_taken_i      (branch_taken),
-        .trap_take_i         (trap_take_i),
-        .trap_vector_i       (trap_vector_i),
+        .mepc_i              (mepc_o),
+        .trap_take_i         (trap_take),
+        .trap_vector_i       (trap_vector),
         .pc_plus4_o          (pc_plus4),
         .pc_next_o           (pc_next),
         .target_misaligned_o (target_misaligned)
@@ -195,7 +207,7 @@ module rv32i_core #(
         .lsu_en_i            (lsu_en),
         .lsu_we_i            (lsu_we),
         .dmem_fault_i        (dmem_fault_i),
-        .trap_take_i         (trap_take_i),
+        .trap_take_i         (trap_take),
         .pc_en_o             (pc_en),
         .rf_we_o             (rf_we),
         .dmem_en_o           (dmem_en_o),
@@ -203,6 +215,27 @@ module rv32i_core #(
         .trap_req_o          (trap_req_o),
         .trap_cause_o        (trap_cause_o),
         .trap_pc_o           (trap_pc_o)
+    );
+
+    // ---------------- Trap unit and CSRs ----------------
+    rv32i_trap #(.TRAP_VECTOR(TRAP_VECTOR)) u_trap (
+        .clk_i         (clk_i),
+        .rst_n_i       (rst_n_i),
+        .trap_req_i    (trap_req_o),
+        .trap_cause_i  (trap_cause_o),
+        .trap_pc_i     (trap_pc_o),
+        .trap_take_o   (trap_take),
+        .trap_vector_o (trap_vector),
+        .mret_i        (mret),
+        .mepc_o        (mepc_o),
+        .mcause_o      (mcause_o),
+        .csr_addr_i    (instr[31:20]),
+        .csr_op_i      (csr_op),
+        .csr_imm_i     (csr_imm),
+        .rs1_data_i    (rs1),
+        .zimm_i        (instr[19:15]),
+        .csr_rdata_o   (csr_rdata),
+        .trapped_o     (trapped_o)
     );
 
 endmodule

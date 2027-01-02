@@ -6,7 +6,7 @@ module rv32i_lsu (
     input  wire        mem_read_i,
     input  wire        mem_write_i,
     input  wire [2:0]  load_kind_i,   // LB 000, LH 001, LW 010, LBU 100, LHU 101
-    input  wire [2:0]  store_kind_i,  // SB 000, SH 001, SW 010
+    input  wire [1:0]  store_kind_i,  // SB  00, SH  01, SW  10
     input  wire [31:0] dmem_rdata_i,  // Full word from memory
     output wire        lsu_en_o,      // Memory access enable
     output wire [3:0]  lsu_we_o,      // Byte write enables
@@ -35,7 +35,7 @@ module rv32i_lsu (
         wdata   = store_data_i;
         byte_en = 4'b0000;  // invalid kind: write nothing
         case (store_kind_i)
-            3'b000: begin  // SB
+            2'b00: begin  // SB
                 wdata = {4{store_data_i[7:0]}};
                 case (addr_i[1:0])
                     2'b00:   byte_en = 4'b0001;
@@ -44,11 +44,11 @@ module rv32i_lsu (
                     default: byte_en = 4'b1000;
                 endcase
             end
-            3'b001: begin  // SH
+            2'b01: begin  // SH
                 wdata   = {2{store_data_i[15:0]}};
                 byte_en = addr_i[1] ? 4'b1100 : 4'b0011;
             end
-            3'b010:  byte_en = 4'b1111;  // SW
+            2'b10:  byte_en = 4'b1111;  // SW
             default: byte_en = 4'b0000;
         endcase
     end

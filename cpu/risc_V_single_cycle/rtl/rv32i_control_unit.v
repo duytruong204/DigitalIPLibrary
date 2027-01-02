@@ -7,16 +7,19 @@ module rv32i_control_unit (
     output reg         alu_src_a_o,    // 0 = rs1, 1 = pc
     output reg         alu_src_b_o,    // 0 = rs2, 1 = imm
     output wire        reg_write_o,    // 1 = instruction wants to write rd
-    output reg  [1:0]  result_sel_o,   // 00 = ALU, 01 = load data, 10 = PC + 4
+    output reg  [1:0]  result_sel_o,   // 00 = ALU, 01 = load data, 10 = PC + 4, 11 = CSR
     output wire        mem_read_o,     // 1 = load
     output wire        mem_write_o,    // 1 = store
     output wire [2:0]  load_kind_o,    // LB 000, LH 001, LW 010, LBU 100, LHU 101
     output wire [1:0]  store_kind_o,   // SB 00, SH 01, SW 10
     output wire [2:0]  branch_kind_o,  // BEQ 000, BNE 001, BLT 100, BGE 101, BLTU 110, BGEU 111
-    output wire [1:0]  pc_kind_o,      // 00 = sequential, 01 = branch, 10 = jump
+    output wire [1:0]  pc_kind_o,      // 00 = sequential, 01 = branch, 10 = jump, 11 = MRET
     output wire [3:0]  fence_pred_o,   // FENCE predecessor, unused in this core
     output wire [3:0]  fence_succ_o,   // FENCE successor, unused in this core
     output reg  [1:0]  sysop_o,        // 00 none, 01 ECALL, 10 EBREAK
+    output wire [1:0]  csr_op_o,       // 00 none, 01 write, 10 set, 11 clear
+    output wire        csr_imm_o,      // 1 = CSR source is instr[19:15], 0 = rs1
+    output wire        mret_o,         // 1 = MRET
     output wire        illegal_o       // 1 = instruction not supported
 );
 
@@ -53,12 +56,33 @@ module rv32i_control_unit (
     wire is_right = funct3[2] & is_shift;                        // 101
     wire is_add   = ~(|funct3);                                  // 000
 
+    // ---------------- CSR access check ----------------
+    wire [11:0] csr_addr  = instr_i[31:20];
+    wire        is_csr    = |funct3[1:0];                       // not 000, 100
+    wire        csr_write = ~funct3[1] | (|instr_i[19:15]);     // set/clear with 0 only read
+    wire        csr_ro    = csr_addr[11] & csr_addr[10];        // read-only address range
+    reg         csr_known;
+
+    always @(*) begin
+        case (csr_addr)
+            12'h300, 12'h301, 12'h304, 12'h305,     // mstatus, misa, mie, mtvec
+            12'h310,                                // mstatush
+            12'h340, 12'h341, 12'h342, 12'h343,     // mscratch, mepc, mcause, mtval
+            12'h344,                                // mip
+            12'hF11, 12'hF12, 12'hF13, 12'hF14,     // mvendorid, marchid, mimpid, mhartid
+            12'hF15: csr_known = 1'b1;              // mconfigptr
+            default: csr_known = 1'b0;
+        endcase
+    end
+
     // ---------------- Main decode ----------------
     reg       legal;
     reg       reg_write;
     reg       mem_read;
     reg       mem_write;
     reg [1:0] pc_kind;
+    reg [1:0] csr_op;
+    reg       mret;
 
     always @(*) begin
         // Defaults: no side effects, illegal unless decoded below
@@ -72,6 +96,8 @@ module rv32i_control_unit (
         mem_read     = 1'b0;
         mem_write    = 1'b0;
         pc_kind      = 2'b00;
+        csr_op       = 2'b00;
+        mret         = 1'b0;
         legal        = 1'b0;
 
         case (instr_i[6:0])
@@ -139,17 +165,29 @@ module rv32i_control_unit (
             end
             OP_FENCE: legal = is_add;  // FENCE = no operation; FENCE.I is illegal
             OP_SYSTEM: begin
-                case (instr_i[31:7])
-                    25'h0000000: begin  // ECALL
-                        sysop_o = 2'b01;
-                        legal   = 1'b1;
-                    end
-                    25'h0002000: begin  // EBREAK
-                        sysop_o = 2'b10;
-                        legal   = 1'b1;
-                    end
-                    default: legal = 1'b0;  // CSR, MRET, WFI not supported
-                endcase
+                if (is_csr) begin  // rd = old CSR value
+                    reg_write    = 1'b1;
+                    result_sel_o = 2'b11;
+                    csr_op       = funct3[1:0] & {2{csr_write}};
+                    legal        = csr_known & ~(csr_ro & csr_write);
+                end else begin
+                    case (instr_i[31:7])
+                        25'h0000000: begin  // ECALL
+                            sysop_o = 2'b01;
+                            legal   = 1'b1;
+                        end
+                        25'h0002000: begin  // EBREAK
+                            sysop_o = 2'b10;
+                            legal   = 1'b1;
+                        end
+                        25'h0604000: begin  // MRET: next PC = mepc
+                            pc_kind = 2'b11;
+                            mret    = 1'b1;
+                            legal   = 1'b1;
+                        end
+                        default: legal = 1'b0;  // WFI, SRET not supported
+                    endcase
+                end
             end
             default: legal = 1'b0;
         endcase
@@ -162,11 +200,14 @@ module rv32i_control_unit (
     assign mem_read_o  = mem_read  & legal;
     assign mem_write_o = mem_write & legal;
     assign pc_kind_o   = pc_kind & {2{legal}};
+    assign csr_op_o    = csr_op  & {2{legal}};
+    assign mret_o      = mret    & legal;
 
     // Used only when the matching instruction type is active
     assign load_kind_o   = funct3;
     assign store_kind_o  = funct3[1:0];
     assign branch_kind_o = funct3;
+    assign csr_imm_o     = funct3[2];
     assign fence_pred_o  = instr_i[27:24];
     assign fence_succ_o  = instr_i[23:20];
 
