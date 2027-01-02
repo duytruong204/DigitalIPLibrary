@@ -11,7 +11,7 @@ module rv32i_branch_comp (
     wire [31:0] diff;
     wire        carry;   // 1 = no borrow, rs1 >= rs2 unsigned
 
-    cmm_adder #(.DATA_WIDTH(32)) u_sub (
+    cmn_adder #(.DATA_WIDTH(32)) u_sub (
         .a_i     (rs1_i),
         .b_i     (~rs2_i),
         .carry_i (1'b1),

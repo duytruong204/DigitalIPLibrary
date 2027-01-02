@@ -1,0 +1,51 @@
+# ---- Quartus: generated folders ----
+db/
+incremental_db/
+output_files/
+simulation/
+greybox_tmp/
+qdb/
+tmp-clearbox/
+.qsys_edit/
+
+# ---- Quartus: generated files ----
+*.rpt
+*.summary
+*.smsg
+*.done
+*.jdi
+*.pin
+*.pof
+*.sof
+*.sld
+*.qws
+*.bak
+*_assignment_defaults.qdf
+c5_pin_model_dump.txt
+
+# ---- Vivado ----
+.Xil/
+*.cache/
+*.hw/
+*.runs/
+*.sim/
+*.ip_user_files/
+*.gen/
+*.jou
+*.str
+*.bit
+*.ltx
+*.dcp
+
+# ---- Simulation ----
+*.vvp
+*.vcd
+*.fst
+*.wlf
+work/
+transcript
+
+# ---- Logs, editor and Windows ----
+*.log
+.vscode/
+Thumbs.db

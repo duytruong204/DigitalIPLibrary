@@ -1,7 +1,7 @@
 // Quartus Prime Verilog Template
 // Single Port ROM
 
-module cmm_single_port_rom #(
+module cmn_single_port_rom #(
     parameter DATA_WIDTH=8, 
     parameter ADDR_WIDTH=8,
     parameter INIT_FILE  = ""   // Optional hex file, one word per line

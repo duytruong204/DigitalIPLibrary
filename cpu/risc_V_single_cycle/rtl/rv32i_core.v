@@ -117,14 +117,14 @@ module rv32i_core #(
 
     // ---------------- Execute ----------------
     // ALU input A: 0 = rs1, 1 = pc
-    cmm_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_a (
+    cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_a (
         .data_i ({pc, rs1}),
         .sel_i  (alu_src_a),
         .data_o (alu_a)
     );
 
     // ALU input B: 0 = rs2, 1 = imm
-    cmm_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_b (
+    cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_b (
         .data_i ({imm, rs2}),
         .sel_i  (alu_src_b),
         .data_o (alu_b)
@@ -163,7 +163,7 @@ module rv32i_core #(
 
     // ---------------- Writeback ----------------
     // 0 = ALU, 1 = load data, 2 = PC + 4, 3 = unused (0)
-    cmm_mux #(.DATA_WIDTH(32), .SEL_WIDTH(2), .N_INPUTS(4)) u_mux_wb (
+    cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(2), .N_INPUTS(4)) u_mux_wb (
         .data_i ({32'b0, pc_plus4, load_data, alu_result}),
         .sel_i  (result_sel),
         .data_o (wb_data)

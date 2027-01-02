@@ -1,7 +1,7 @@
 
 // Ripple-carry adder that computes the sum of two operands with carry input and output.
 // The adder is parameterized by DATA_WIDTH, allowing for flexible operand sizes.
-module cmm_adder #(
+module cmn_adder #(
     parameter DATA_WIDTH = 32
 )(
     input  wire [DATA_WIDTH-1:0]    a_i,        // First operand

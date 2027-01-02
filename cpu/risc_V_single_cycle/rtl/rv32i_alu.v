@@ -17,7 +17,7 @@ module rv32i_alu (
     wire [31:0] adder_out;
     wire        adder_carry;
 
-    cmm_adder #(.DATA_WIDTH(32)) adder_inst (
+    cmn_adder #(.DATA_WIDTH(32)) adder_inst (
         .a_i     (a_i),
         .b_i     (b_sel),
         .carry_i (do_sub),

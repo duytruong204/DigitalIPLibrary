@@ -10,8 +10,7 @@ module rv32i_top #(
     parameter RESET_PC        = 32'h0000_0000,
     parameter IMEM_ADDR_WIDTH = 10,   // 1024 words = 4 KiB
     parameter DMEM_ADDR_WIDTH = 10,   // 1024 words = 4 KiB
-    parameter IMEM_INIT_FILE  = "D:/MyProject/DigitalIPLibrary/cpu/risc_V_single_cycle/rtl/imem.hex",   // Program, hex, one 32-bit word per line
-    parameter DMEM_INIT_FILE  = "D:/MyProject/DigitalIPLibrary/cpu/risc_V_single_cycle/rtl/dmem.hex"    // Optional initial data
+    parameter IMEM_INIT_FILE  = "D:/MyProject/DigitalIPLibrary/cpu/risc_V_single_cycle/sw/imem.hex"   // Program, hex, one 32-bit word per line
 ) (
     input  wire        clk_i,
     input  wire        rst_n_i,       // Active-low, synchronous; hold 0 for >= 1 rising edge
@@ -23,19 +22,34 @@ module rv32i_top #(
 );
 
     // ---------------- Wires ----------------
+    wire        clk_cpu;
+    wire        pll_locked;
     wire [31:0] imem_addr, imem_rdata;
 
     wire        dmem_en;
     wire [3:0]  dmem_we;
     wire [31:0] dmem_addr, dmem_wdata, dmem_rdata;
 
-    // Data BRAM accesses on the falling edge of clk_i
-    wire dmem_clk = ~clk_i;
+    // ---------------- Clocking ----------------
+    cmn_pll #(
+        .INPUT_FREQ  (50_000_000),    // board clock in Hz
+        .OUTPUT_FREQ (10_000_000)     // CPU clock in Hz
+    ) u_pll (
+        .clk_i   (clk_i),
+        .rst_n_i (rst_n_i),
+        .clk_o   (clk_cpu),
+        .locked_o(pll_locked)
+    );
+
+    assign rst_n = rst_n_i & pll_locked;
+
+    // Data BRAM accesses on the falling edge of clk_cpu, so the CPU can read the data on the next rising edge.
+    wire dmem_clk = ~clk_cpu;
 
     // ---------------- Core ----------------
     rv32i_core #(.RESET_PC(RESET_PC)) u_core (
-        .clk_i         (clk_i),
-        .rst_n_i       (rst_n_i),
+        .clk_i         (clk_cpu),
+        .rst_n_i       (rst_n),
         .imem_addr_o   (imem_addr),
         .imem_rdata_i  (imem_rdata),
         .dmem_en_o     (dmem_en),
@@ -52,12 +66,12 @@ module rv32i_top #(
     );
 
     // ---------------- Instruction memory ----------------
-    cmm_bram_sp #(
+    cmn_bram_sp #(
         .ADDR_WIDTH (IMEM_ADDR_WIDTH),
         .BYTE_WRITE (0),                // 32-bit read-only RAM, loads INIT_FILE
         .INIT_FILE  (IMEM_INIT_FILE)
     ) u_imem (
-        .clk_i   (clk_i),
+        .clk_i   (clk_cpu),
         .en_i    (1'b1),
         .we_i    (4'b0000),
         .addr_i  (imem_addr),
@@ -66,9 +80,9 @@ module rv32i_top #(
     );
 
     // ---------------- Data memory ----------------
-    cmm_bram_sp #(
+    cmn_bram_sp #(
         .ADDR_WIDTH (DMEM_ADDR_WIDTH),
-        .INIT_FILE  (DMEM_INIT_FILE)
+        .BYTE_WRITE (1)                // 32-bit read/write RAM
     ) u_dmem (
         .clk_i   (dmem_clk),
         .en_i    (dmem_en),

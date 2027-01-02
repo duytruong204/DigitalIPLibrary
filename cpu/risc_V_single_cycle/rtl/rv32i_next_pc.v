@@ -13,7 +13,7 @@ module rv32i_next_pc (
 );
 
     // ---------------- PC + 4 ----------------
-    cmm_adder #(.DATA_WIDTH(32)) u_pc_plus4 (
+    cmn_adder #(.DATA_WIDTH(32)) u_pc_plus4 (
         .a_i     (pc_i),
         .b_i     (32'd4),
         .carry_i (1'b0),
@@ -30,7 +30,7 @@ module rv32i_next_pc (
     wire [31:0] target;
 
     // mux PC: 0 = pc_plus4, 1 = jump_target
-    cmm_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_pc (
+    cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_pc (
         .data_i ({jump_target, pc_plus4_o}),
         .sel_i  (tgt_sel),
         .data_o (target)
@@ -40,7 +40,7 @@ module rv32i_next_pc (
     assign target_misaligned_o = |target[1:0];
 
     // mux TR: 0 = target, 1 = trap_vector_i
-    cmm_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_tr (
+    cmn_mux #(.DATA_WIDTH(32), .SEL_WIDTH(1), .N_INPUTS(2)) u_mux_tr (
         .data_i ({trap_vector_i, target}),
         .sel_i  (trap_take_i),
         .data_o (pc_next_o)

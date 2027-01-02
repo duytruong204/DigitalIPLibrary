@@ -1,6 +1,6 @@
 // Single-port RAM based on the Quartus template.
 // A read during a write returns the NEW data.
-module cmm_single_port_ram #(
+module cmn_single_port_ram #(
     parameter DATA_WIDTH = 8,
     parameter ADDR_WIDTH = 6,
     parameter INIT_FILE  = ""   // Optional hex file, one word per line
@@ -33,5 +33,3 @@ module cmm_single_port_ram #(
     assign q = ram[addr_reg];
 
 endmodule
-
-

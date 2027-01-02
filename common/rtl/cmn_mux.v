@@ -1,7 +1,7 @@
 // Purpose: Select one of N_INPUTS values based on select signal sel[SEL_WIDTH-1:0].
 // Timing: Combinational logic, no clock required.
 
-module cmm_mux #(
+module cmn_mux #(
     parameter DATA_WIDTH = 32,
     parameter SEL_WIDTH  = 5,
     parameter N_INPUTS   = 2**SEL_WIDTH
